@@ -205,8 +205,8 @@ body,.app{background:var(--gg-panel)}button,input,select{color:var(--gg-ink);bor
 .control-parentheses[data-parentheses_depth="5"]{--parentheses-tint:var(--paren-5)}
 .control-parentheses[data-parentheses_depth="6"]{--parentheses-tint:var(--paren-6)}
 :root .control-parentheses:hover,
-:root .paragraph-item-Paragraph:hover .control-parentheses,
-:root .paragraph-item-Paragraph:hover .control-parentheses[data-parentheses_depth]{background-color:var(--parentheses-tint);border-radius:3px}
+:root .reader section[data-article]:is(:hover,:focus-within) .control-parentheses,
+:root .reader section[data-article]:is(:hover,:focus-within) .control-parentheses[data-parentheses_depth]{background-color:var(--parentheses-tint);border-radius:3px}
 [data-theme="dark"] .control-parentheses:hover>.control-start-parenthesis,
 [data-theme="dark"] .control-parentheses:hover>.control-end-parenthesis{border-color:#c4ccd6}
 
@@ -218,13 +218,13 @@ body,.app{background:var(--gg-panel)}button,input,select{color:var(--gg-ink);bor
 [data-theme="dark"] .control-parentheses[data-parentheses_depth="5"]{--paren-ink:#edb28c}
 [data-theme="dark"] .control-parentheses[data-parentheses_depth="6"]{--paren-ink:#e8a6d3}
 [data-theme="dark"] .control-parentheses:hover,
-[data-theme="dark"] .paragraph-item-Paragraph:hover .control-parentheses{color:var(--paren-ink)}
+[data-theme="dark"] .reader section[data-article]:is(:hover,:focus-within) .control-parentheses{color:var(--paren-ink)}
 [data-theme="dark"] .control-parentheses:hover>.control-start-parenthesis,
 [data-theme="dark"] .control-parentheses:hover>.control-end-parenthesis,
-[data-theme="dark"] .paragraph-item-Paragraph:hover .control-parentheses>.control-start-parenthesis,
-[data-theme="dark"] .paragraph-item-Paragraph:hover .control-parentheses>.control-end-parenthesis{color:var(--paren-ink);font-weight:800}
+[data-theme="dark"] .reader section[data-article]:is(:hover,:focus-within) .control-parentheses>.control-start-parenthesis,
+[data-theme="dark"] .reader section[data-article]:is(:hover,:focus-within) .control-parentheses>.control-end-parenthesis{color:var(--paren-ink);font-weight:800}
 [data-theme="dark"] .control-parentheses:hover>.control-start-parenthesis,
-[data-theme="dark"] .control-parentheses:hover>.control-end-parenthesis{border-color:transparent;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}
+[data-theme="dark"] .control-parentheses:hover>.control-end-parenthesis{border-color:transparent;text-decoration:none}
 
 /* Light mode uses dark, contrasting ink instead of a background marker. */
 :root:not([data-theme="dark"]) .control-parentheses{--paren-ink:#806000}
@@ -234,14 +234,35 @@ body,.app{background:var(--gg-panel)}button,input,select{color:var(--gg-ink);bor
 :root:not([data-theme="dark"]) .control-parentheses[data-parentheses_depth="5"]{--paren-ink:#9b491d}
 :root:not([data-theme="dark"]) .control-parentheses[data-parentheses_depth="6"]{--paren-ink:#94366d}
 :root:not([data-theme="dark"]) .control-parentheses:hover,
-:root:not([data-theme="dark"]) .paragraph-item-Paragraph:hover .control-parentheses,
-:root:not([data-theme="dark"]) .paragraph-item-Paragraph:hover .control-parentheses[data-parentheses_depth]{background-color:transparent;color:var(--paren-ink)}
+:root:not([data-theme="dark"]) .reader section[data-article]:is(:hover,:focus-within) .control-parentheses,
+:root:not([data-theme="dark"]) .reader section[data-article]:is(:hover,:focus-within) .control-parentheses[data-parentheses_depth]{background-color:transparent;color:var(--paren-ink)}
 :root:not([data-theme="dark"]) .control-parentheses:hover>.control-start-parenthesis,
 :root:not([data-theme="dark"]) .control-parentheses:hover>.control-end-parenthesis,
-:root:not([data-theme="dark"]) .paragraph-item-Paragraph:hover .control-parentheses>.control-start-parenthesis,
-:root:not([data-theme="dark"]) .paragraph-item-Paragraph:hover .control-parentheses>.control-end-parenthesis{color:var(--paren-ink);font-weight:800;border-color:transparent}
+:root:not([data-theme="dark"]) .reader section[data-article]:is(:hover,:focus-within) .control-parentheses>.control-start-parenthesis,
+:root:not([data-theme="dark"]) .reader section[data-article]:is(:hover,:focus-within) .control-parentheses>.control-end-parenthesis{color:var(--paren-ink);font-weight:800;border-color:transparent}
 :root:not([data-theme="dark"]) .control-parentheses:hover>.control-start-parenthesis,
-:root:not([data-theme="dark"]) .control-parentheses:hover>.control-end-parenthesis{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}
+:root:not([data-theme="dark"]) .control-parentheses:hover>.control-end-parenthesis{text-decoration:none}
 
 /* サンプルはトップ画面上の小さな選択ウィンドウで開く。 */
 .sample-picker{width:min(640px,calc(100vw - 32px));max-height:85dvh;overflow:auto}.sample-picker-warning{background:#f1f8f2;border:1px solid #ddeade;color:#48634d;padding:12px 14px;font-size:11px;line-height:1.8;margin:12px 0 20px}.sample-picker-warning p{margin:5px 0 0}.sample-picker-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 24px}.sample-picker-list section{min-width:0}.sample-picker-list h3{font-size:12px;color:var(--gg-muted);border-bottom:1px solid #bbb;padding-bottom:8px;margin:0}.sample-picker-list ul{list-style:none;padding:0;margin:0}.sample-picker-list li+li{border-top:1px solid #e5e5e5}.sample-picker-list a{display:flex;justify-content:space-between;gap:12px;text-decoration:none;color:inherit;padding:11px 4px;font-size:13px}.sample-picker-list a:hover{background:#f0f0f0}.sample-picker-list a span{color:var(--gg-muted)}[data-theme=dark] .sample-picker-warning{background:#222f28;color:#c4dac8;border-color:#3c5142}[data-theme=dark] .sample-picker-list li+li{border-color:#414751}[data-theme=dark] .sample-picker-list a:hover{background:#343b45}@media(max-width:500px){.sample-picker-list{grid-template-columns:1fr;gap:20px}.sample-picker .dialog-heading h2{font-size:18px}}
+
+/* 本文・引用付箋で共通の参照表示。リンクも括弧の文字色を継承する。 */
+:root :is(.reader,.note-body) .reference{color:inherit;background:transparent;text-decoration-thickness:1px;border-radius:2px}
+:root :is(.reader,.note-body) .reference:hover{color:inherit;text-decoration-thickness:1px}
+:root :is(.reader,.note-body) .ref-act{--reference-mark:#F8766D55}
+:root :is(.reader,.note-body) .ref-order{--reference-mark:#00BA3855}
+:root :is(.reader,.note-body) .ref-rule{--reference-mark:#619CFF55}
+/* 付箋では本文と同じ手掛かりを常時表示する。 */
+:root .reference-note .note-body .reference,
+:root .reference-note .note-body .reference:hover{color:inherit;background:transparent;text-decoration-line:underline;text-decoration-color:#606060;text-decoration-thickness:1px}
+:root[data-theme="dark"] .reference-note .note-body .reference{color:inherit;text-decoration-color:#c1c9d4}
+:root .reference-note .note-body .reference.ref-external{text-decoration-style:solid}
+:root .reference-note .note-body .reference.ref-cross,
+:root .reference-note .note-body .reference.ref-cross:hover{background:var(--reference-mark);text-decoration:none}
+/* Lawtextの後挿入CSSより優先し、括弧は本文と同じ文字色で区別する。 */
+:root .reference-note .note-body .control-parentheses,
+:root .reference-note .note-body .control-parentheses[data-parentheses_depth],
+:root .reference-note .note-body .control-parentheses:hover,
+:root .reference-note .note-body .paragraph-item-Paragraph:hover .control-parentheses{background-color:transparent;color:var(--paren-ink)}
+:root .reference-note .note-body .control-parentheses>.control-start-parenthesis,
+:root .reference-note .note-body .control-parentheses>.control-end-parenthesis{color:inherit;font-weight:800;border-color:transparent;text-decoration:none}
