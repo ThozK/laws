@@ -7,6 +7,7 @@ import LawLibrary from './LawLibrary.jsx';
 import SamplePicker from './SamplePicker.jsx';
 import LawRowLogo from './LawRowLogo.jsx';
 import {jumpElement} from './jumpTarget.js';
+import {resumeArticleLayout,deferOffscreenArticles} from './offscreenRendering.js';
 import RandomWave,{DiceIcon} from './RandomWave.jsx';
 import {LIBRARY_KEY,readLibrary,entryKey,rememberEntry} from './lawLibrary.js';
 import {HTMLLaw} from 'lawtext/dist/src/renderer/rules/law.js';
@@ -166,12 +167,23 @@ function App(){
  const scrollLeader=useRef({index:-1,until:0});
  const alignment=useMemo(()=>aligned&&laws.every((law,i)=>!ids[i]||law)?buildDetailedAlignment(laws):{unitMode:true,articles:[[],[],[]],assignments:[new Map(),new Map(),new Map()]},[laws,aligned,ids]);
  useLayoutEffect(()=>{
-  if(!aligned){clearAlignment(panes.current);return;}
-  if(!laws.every((law,i)=>!ids[i]||law))return;
-  let frame,lastSize='';const update=()=>{const size=panes.current.map(p=>`${p?.clientWidth}:${p?.clientHeight}`).join(',');if(size===lastSize)return;lastSize=size;cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>{const anchors=panes.current.map(captureReadingAnchor);alignArticleRows(panes.current,alignment);panes.current.forEach((pane,i)=>restoreReadingAnchor(pane,anchors[i]));});};
+  resumeArticleLayout(panes.current);
+  if(aligned&&!laws.every((law,i)=>!ids[i]||law))return;
+  let frame,lastSize='';
+  const update=()=>{
+   const size=panes.current.map(p=>`${p?.clientWidth}:${p?.clientHeight}`).join(',');
+   if(size===lastSize)return;lastSize=size;cancelAnimationFrame(frame);
+   frame=requestAnimationFrame(()=>{
+    resumeArticleLayout(panes.current);
+    const anchors=panes.current.map(captureReadingAnchor);
+    if(aligned)alignArticleRows(panes.current,alignment);else clearAlignment(panes.current);
+    deferOffscreenArticles(panes.current);
+    panes.current.forEach((pane,i)=>restoreReadingAnchor(pane,anchors[i]));
+   });
+  };
   update();const observer=new ResizeObserver(update);panes.current.forEach(pane=>pane&&observer.observe(pane));
-  return()=>{observer.disconnect();cancelAnimationFrame(frame);clearAlignment(panes.current);};
- },[aligned,alignment,font,weights]);
+  return()=>{observer.disconnect();cancelAnimationFrame(frame);resumeArticleLayout(panes.current);clearAlignment(panes.current);};
+ },[aligned,alignment,font,weights,laws]);
  const pendingAnchors=useRef(null);
  const [catalogMode,setCatalogMode]=useState(false);
  const [bundle,setBundle]=useState(null),[bundleLoading,setBundleLoading]=useState(false),[companionPicker,setCompanionPicker]=useState(null);

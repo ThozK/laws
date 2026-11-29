@@ -117,3 +117,7 @@ html,body,#root{height:100%;overflow:hidden}
 
 /* Keep chapter-heading margins from collapsing into alignment spacers. */
 .detail-aligned [data-group-first]{display:flow-root}
+
+/* Establish the same article layout before and after offscreen paint skipping. */
+.reader section[data-article]{contain:layout style}
+@media print{.reader section[data-article]{content-visibility:visible!important;contain:none;contain-intrinsic-block-size:none!important}}
