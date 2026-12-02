@@ -266,3 +266,7 @@ body,.app{background:var(--gg-panel)}button,input,select{color:var(--gg-ink);bor
 :root .reference-note .note-body .paragraph-item-Paragraph:hover .control-parentheses{background-color:transparent;color:var(--paren-ink)}
 :root .reference-note .note-body .control-parentheses>.control-start-parenthesis,
 :root .reference-note .note-body .control-parentheses>.control-end-parenthesis{color:inherit;font-weight:800;border-color:transparent;text-decoration:none}
+
+/* Each visible column loads revision metadata only; the body loads on selection. */
+.law-version-control{min-width:0;margin:3px 0 6px}.law-version{display:block;width:100%;max-width:100%;min-width:0;font:inherit;font-size:10px;padding:4px 6px;margin:0;background:transparent;color:var(--gg-muted);border:1px solid #ccc;border-radius:4px;line-height:1.5}.law-version option,.law-version optgroup{background:#fff;color:#303030}.revision-error{display:block;font-size:10px;line-height:1.5}.revision-error button{font-size:10px;padding:2px 5px}[data-theme=dark] .law-version{color:var(--gg-muted);background:#292e36;border-color:#535b67}[data-theme=dark] .law-version option,[data-theme=dark] .law-version optgroup{background:#292e36;color:#e5e7eb}
+@media(max-width:700px){.law-version-control{margin:3px 0 4px}.law-version{font-size:10px;padding:2px 5px;min-height:26px}.mobile-aligned .column-header{height:85px;min-height:85px}.mobile-aligned .law-version{font-size:8px;padding:1px 2px;min-height:23px}}

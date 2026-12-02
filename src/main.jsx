@@ -5,6 +5,8 @@ import {createRoot} from 'react-dom/client';
 import {flushSync} from 'react-dom';
 import LawLibrary from './LawLibrary.jsx';
 import SamplePicker from './SamplePicker.jsx';
+import RevisionSelect from './RevisionSelect.jsx';
+import {selectedRevision,revisionsFromURL,withRevisions,matchesRevision} from './lawRevisions.js';
 import LawRowLogo from './LawRowLogo.jsx';
 import {jumpElement} from './jumpTarget.js';
 import {resumeArticleLayout,deferOffscreenArticles} from './offscreenRendering.js';
@@ -60,7 +62,7 @@ async function parseLaw(data,source){
  const analysis=await analyzeLaw(el);
  let nodeIndex=0;function annotate(node,section=''){if(node.tag==='SupplProvision')section=`附則${node.attr.AmendLawNum?`（${node.attr.AmendLawNum}）`:''} `;node.readerSection=section;node.readerNode=String(nodeIndex++);for(const c of node.children)if(typeof c!=='string')annotate(c,section);}annotate(el);
  let n=0;const articles=walk(el,'Article').map(a=>{a.readerKey=String(n++);return {key:a.readerKey,label:(a.readerSection||'')+text(a.children.find(c=>c.tag==='ArticleTitle'))+' '+text(a.children.find(c=>c.tag==='ArticleCaption')),num:a.attr.Num};});
- return resolveLawReferences({id:data.law_info.law_id,type:data.law_info.law_type,title:data.revision_info.law_title,num:data.law_info.law_num,revision:data.revision_info.law_revision_id,date:data.revision_info.amendment_enforcement_date,el,articles,analysis,source});
+ return resolveLawReferences({id:data.law_info.law_id,type:data.law_info.law_type,title:data.revision_info.law_title,num:data.law_info.law_num,revision:data.revision_info.law_revision_id,date:data.revision_info.amendment_enforcement_date,revisionInfo:data.revision_info,el,articles,analysis,source});
 }
 async function request(url,signal){const res=await fetch(url,{signal:signal||AbortSignal.timeout(20000)});if(!res.ok)throw Error(`法令APIから取得できませんでした（${res.status}）。`);return normalizeLawTitles(await res.json());}
 function notePosition(anchor){
@@ -126,6 +128,7 @@ function Wrap({htmlComponentID,childProps,ChildComponent}){
 class RenderBoundary extends React.Component{constructor(p){super(p);this.state={error:false};}static getDerivedStateFromError(){return {error:true};}render(){return this.state.error?<p role="alert">この法令の表示に失敗しました。別の法令を選ぶか、e-Govで本文をご確認ください。</p>:this.props.children;}}
 function App(){
  const [ids,setIds]=useState(linkedIds||(saved.ids?.length===3?saved.ids:DEFAULTS)),[laws,setLaws]=useState([null,null,null]);
+ const [revisionChoices,setRevisionChoices]=useState(()=>linkedIds?revisionsFromURL(location.href,ids):ids.map((id,i)=>selectedRevision(id,saved.revisions?.[i])));
  const [started,setStarted]=useState(!!linkedIds&&!prepareLinked);
  const [resolvingLinked,setResolvingLinked]=useState(!!prepareLinked);
  const preparedLaws=useRef(new Map());
@@ -137,7 +140,7 @@ function App(){
  useEffect(()=>()=>clearTimeout(toastTimer.current),[]);
  function notifyFavorite(message){clearTimeout(toastTimer.current);setFavoriteToast({message,id:Date.now()});toastTimer.current=setTimeout(()=>setFavoriteToast(null),2000);}
  const lastRecorded=useRef(null);
- const currentEntry=useMemo(()=>started&&ids.some(Boolean)&&ids.every((id,i)=>!id||laws[i]?.id===id)?{ids:[...ids],titles:laws.map(l=>l?.title||''),time:Date.now()}:null,[started,ids,laws]);
+ const currentEntry=useMemo(()=>started&&ids.some(Boolean)&&ids.every((id,i)=>!id||matchesRevision(laws[i],id,revisionChoices[i]))?{ids:[...ids],titles:laws.map(l=>l?.title||''),time:Date.now()}:null,[started,ids,laws,revisionChoices]);
  const isFavorite=!!currentEntry&&library.favorites.some(row=>entryKey(row.ids)===entryKey(currentEntry.ids));
  useEffect(()=>{try{localStorage.setItem(LIBRARY_KEY,JSON.stringify(library));setLibraryError('');}catch{setLibraryError('このブラウザでは保存できません。今回開いている間のみ保持します。');}},[library]);
  useEffect(()=>{if(!currentEntry||!library.enabled)return;const key=entryKey(currentEntry.ids);if(lastRecorded.current===key)return;lastRecorded.current=key;setLibrary(p=>({...p,history:rememberEntry(p.history,currentEntry,30)}));},[currentEntry,library.enabled]);
@@ -190,32 +193,33 @@ function App(){
  const scrollFrames=useRef([]);
  const backlinks=useMemo(()=>buildBacklinks(laws),[laws]);
  useEffect(()=>{if(!note)return;const escape=e=>{if(e.key==='Escape')closeNoteBranch(note);};const outside=e=>{if(!e.target.closest?.('.reference-note, .reference'))closeNote();};document.addEventListener('keydown',escape);document.addEventListener('pointerdown',outside);return()=>{document.removeEventListener('keydown',escape);document.removeEventListener('pointerdown',outside);};},[note]);
- useEffect(()=>{noteAnchor.current=null;noteSeq.current++;setNote(null);setReadingHistory([[],[],[]]);},[ids]);
- useEffect(()=>{try{localStorage.setItem(STORE,JSON.stringify({ids,font,weights,dark,mobileView:mobileAligned?'table':'tabs'}));}catch{setNotice('このブラウザでは設定を保存できません。');}},[ids,font,weights,dark,mobileAligned]);
- useEffect(()=>{document.title=dedicatedIds&&ids.join(',')===dedicatedIds.join(',')?dedicatedTitle:lawPageTitle(laws);if(started){const dedicated=dedicatedIds&&ids.join(',')===dedicatedIds.join(',');history.replaceState(null,'',dedicated?new URL(dedicatedPath,location.origin).href:lawURL(dedicatedIds?new URL(import.meta.env.BASE_URL,location.origin).href:location.href,ids));}
+ useEffect(()=>{noteAnchor.current=null;noteSeq.current++;setNote(null);setReadingHistory([[],[],[]]);noteCache.current.clear();},[ids,revisionChoices]);
+ useEffect(()=>{try{localStorage.setItem(STORE,JSON.stringify({ids,revisions:revisionChoices,font,weights,dark,mobileView:mobileAligned?'table':'tabs'}));}catch{setNotice('このブラウザでは設定を保存できません。');}},[ids,revisionChoices,font,weights,dark,mobileAligned]);
+ useEffect(()=>{document.title=dedicatedIds&&ids.join(',')===dedicatedIds.join(',')?dedicatedTitle:lawPageTitle(laws);if(started){const dedicated=dedicatedIds&&ids.join(',')===dedicatedIds.join(',');history.replaceState(null,'',withRevisions(dedicated?new URL(dedicatedPath,location.origin).href:lawURL(dedicatedIds?new URL(import.meta.env.BASE_URL,location.origin).href:location.href,ids),ids,revisionChoices));}
  const snapshot=document.getElementById('seo-snapshot');if(snapshot&&currentEntry)snapshot.remove();
  if(snapshot&&errors.some(Boolean)){const status=document.getElementById('snapshot-status');if(status)status.textContent='閲覧機能の読み込みに失敗しました。取得済みのHTML本文を表示しています。ページを再読み込みすると再試行します。';}
- },[ids,laws,started,currentEntry,errors]);
+ },[ids,laws,started,currentEntry,errors,revisionChoices]);
  useEffect(()=>{
  if(!started)return;
  const controller=new AbortController();
  ids.forEach(async(id,i)=>{
   // Preserve an already loaded column when only companion IDs change.
-  if(id&&laws[i]?.id===id)return;
+  const revision=selectedRevision(id,revisionChoices[i]);
+  if(matchesRevision(laws[i],id,revision))return;
   setLoading(p=>p.map((v,j)=>j===i?true:v));setErrors(p=>p.map((v,j)=>j===i?'':v));setLaws(p=>p.map((v,j)=>j===i?null:v));
   if(!id){setLoading(p=>p.map((v,j)=>j===i?false:v));setSelected(p=>p.map((v,j)=>j===i?'':v));return;}
   try{
-   const prepared=preparedLaws.current.get(id);
+   const prepared=!revision&&preparedLaws.current.get(id);
    if(prepared){setLaws(p=>p.map((v,j)=>j===i?prepared:v));setSelected(p=>p.map((v,j)=>j===i?(prepared.articles[0]?.key??''):v));return;}
    let data,source='e-Gov APIから取得';
-   try{data=await request(samplePage&&samplePage.ids.includes(id)?`${import.meta.env.BASE_URL}samples/data/${id}.json`:`${API}/law_data/${encodeURIComponent(id)}?law_full_text_format=xml&response_format=json`,controller.signal);if(samplePage&&samplePage.ids.includes(id))source='保存版サンプル';}
-   catch(error){if(controller.signal.aborted)return;if(!DEFAULTS.includes(id))throw error;data=await request(`${import.meta.env.BASE_URL}data/${id}.json`,controller.signal);source=`保存データ・${data.snapshot_date}取得（API接続不可）`;}
-   const law=await parseLaw(data,source);if(controller.signal.aborted)return;
+   try{data=await request(!revision&&samplePage&&samplePage.ids.includes(id)?`${import.meta.env.BASE_URL}samples/data/${id}.json`:`${API}/law_data/${encodeURIComponent(revision||id)}?law_full_text_format=xml&response_format=json`,controller.signal);if(!revision&&samplePage&&samplePage.ids.includes(id))source='保存版サンプル';}
+   catch(error){if(controller.signal.aborted)return;if(revision||!DEFAULTS.includes(id))throw error;data=await request(`${import.meta.env.BASE_URL}data/${id}.json`,controller.signal);source=`保存データ・${data.snapshot_date}取得（API接続不可）`;}
+   const law=await parseLaw(data,source);law.requestedRevision=revision;if(controller.signal.aborted)return;
    setLaws(p=>p.map((v,j)=>j===i?law:v));setSelected(p=>p.map((v,j)=>j===i?(law.articles[0]?.key??''):v));
   }catch(e){if(!controller.signal.aborted)setErrors(p=>p.map((v,j)=>j===i?e.message:v));}
   finally{if(!controller.signal.aborted)setLoading(p=>p.map((v,j)=>j===i?false:v));}
  });return()=>controller.abort();
- },[ids,started]);
+ },[ids,started,revisionChoices]);
  function trackReading(i){
   if(aligned){const now=performance.now();if(scrollLeader.current.index===i||now>scrollLeader.current.until){scrollLeader.current={index:i,until:now+120};const top=panes.current[i]?.scrollTop;panes.current.forEach((pane,j)=>{if(pane&&i!==j&&Math.abs(pane.scrollTop-top)>1)pane.scrollTop=top;});}}
   if(scrollFrames.current[i])return;
@@ -413,15 +417,15 @@ function App(){
   {favoriteToast&&<div key={favoriteToast.id} className="favorite-toast" role="status" aria-live="polite">{favoriteToast.message}</div>}
   <header className="header"><a className="brand" href={import.meta.env.BASE_URL} aria-label="LawRow トップページへ"><span className="brand-mark"><LawRowLogo/></span><div><h1>LawRow - 法令３段表メーカー -</h1></div></a><div className="header-actions"><button className="bundle-open" onClick={()=>openSearch(3)}>法令を選ぶ</button><div className="font-control"><button aria-label="文字を小さく" onClick={()=>preserveReading(()=>setFont(v=>Math.max(11,v-1)))}>A−</button><button aria-label="文字を大きく" onClick={()=>preserveReading(()=>setFont(v=>Math.min(24,v+1)))}>A＋</button></div><button className="alignment-toggle" aria-pressed={aligned} onClick={()=>{closeNote();if(phone)setMobileAligned(v=>!v);else setAligned(v=>!v);}}>{phone?(aligned?'タブ表示に切替':'三段表に切替'):`三段化 ${aligned?'ON':'OFF'}`}</button><button onClick={()=>setUtility('export')} disabled={!laws.some(Boolean)||loading.some(Boolean)}>pdf保存</button><button className="random-open" aria-label="ランダムに法令を開く" title="ランダムに法令を開く" onClick={()=>{setSearchError('');setRandomOpen(true);}}><DiceIcon/></button><button className="favorite-toggle" disabled={!currentEntry} aria-label={isFavorite?'お気に入りから解除':'お気に入りに追加'} aria-pressed={isFavorite} title={isFavorite?'お気に入りから解除':'お気に入りに追加'} onClick={()=>{if(!currentEntry)return;setLibrary(p=>({...p,favorites:isFavorite?p.favorites.filter(row=>entryKey(row.ids)!==entryKey(currentEntry.ids)):rememberEntry(p.favorites,currentEntry,50)}));notifyFavorite(isFavorite?'お気に入りを解除しました':'お気に入りに追加しました');}}><svg viewBox="0 0 24 24" width="19" height="19" fill={isFavorite?'currentColor':'none'} stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true"><path d="m12 3 2.78 5.63L21 9.54l-4.5 4.38 1.06 6.19L12 17.19l-5.56 2.92 1.06-6.19L3 9.54l6.22-.91Z"/></svg></button><button className="theme-toggle" aria-label={dark?'ライトモードに切り替え':'ダークモードに切り替え'} aria-pressed={dark} title={dark?'ライトモードに切り替え':'ダークモードに切り替え'} onClick={()=>setDark(v=>!v)}><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{dark?<><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></>:<path d="M20.5 14A8.5 8.5 0 0 1 10 3.5 8.5 8.5 0 1 0 20.5 14Z"/>}</svg></button></div></header>
 
-  {samplePage&&ids.join(',')===samplePage.ids.join(',')&&<aside className="sample-warning"><strong>保存版サンプル・自動更新なし</strong><span>取得日：{[...new Set(samplePage.dates)].join('／')}。改正が反映されていない場合があります。</span>{samplePage.notes?.map(note=><span key={note}>{note}</span>)}<a href={`${import.meta.env.BASE_URL}?laws=${encodeURIComponent(ids.join(','))}`}>最新の法令をLawRowで開く</a><a href={`${import.meta.env.BASE_URL}?samples=1`} onClick={e=>{e.preventDefault();setSamplesOpen(true);}}>サンプル一覧</a></aside>}
+  {samplePage&&!ids.some((id,i)=>selectedRevision(id,revisionChoices[i]))&&ids.join(',')===samplePage.ids.join(',')&&<aside className="sample-warning"><strong>保存版サンプル・自動更新なし</strong><span>取得日：{[...new Set(samplePage.dates)].join('／')}。改正が反映されていない場合があります。</span>{samplePage.notes?.map(note=><span key={note}>{note}</span>)}<a href={`${import.meta.env.BASE_URL}?laws=${encodeURIComponent(ids.join(','))}`}>最新の法令をLawRowで開く</a><a href={`${import.meta.env.BASE_URL}?samples=1`} onClick={e=>{e.preventDefault();setSamplesOpen(true);}}>サンプル一覧</a></aside>}
   {started?<><nav className="mobile-tabs" aria-label="表示する列">{LABELS.map((label,i)=><button key={label} aria-label={`${label}${!ids[i]?"（未選択）":""}`} aria-pressed={mobile===i} onClick={()=>{setMobile(i);if(aligned&&matchMedia('(max-width:700px)').matches){const column=panes.current[i]?.parentElement,main=column?.parentElement;if(main)main.scrollTo({left:main.scrollLeft+column.getBoundingClientRect().left-main.getBoundingClientRect().left-10,behavior:'auto'});}}}>{label}{!ids[i]&&<span className="mobile-unselected">未選択</span>}</button>)}</nav>
   <main className={`columns ${aligned?'aligned-columns':''} ${aligned?'detail-aligned':''}`} style={{'--column-widths':weights.map(v=>`minmax(0, ${v}fr)`).join(' ')}}>{LABELS.map((label,i)=><div className={`column col-${i} ${mobile===i?'active':''}`} key={label}>
    <button className="column-width-toggle" aria-label={weights[i]===2?`${label}の幅を元に戻す`:`${label}の幅を2倍にする`} aria-pressed={weights[i]===2} title={weights[i]===2?'等幅に戻す':'この列を2倍に広げる'} onClick={()=>changeWeights(toggleColumnWidth(weights,i))}><span className="colored-label">{label}</span><svg className="column-arrow-icon" viewBox="0 0 32 20" width="32" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{weights[i]===2?<path d="M2 10h10M8 6l4 4-4 4M30 10H20m4-4-4 4 4 4"/>:<path d="M4 10h24M9 5l-5 5 5 5M23 5l5 5-5 5"/>}</svg></button>
-   <div className="column-header"><h3>{laws[i]?.title||(!started?'法令を選択してください':loading[i]?'法令を読み込み中…':!ids[i]?'法令が選ばれていません':'法令を取得できませんでした')}</h3><p className="law-number">{laws[i]?.num||'　'}{laws[i]?.date&&<span className="law-date">施行日 {laws[i].date}</span>}</p><label className="jump-label">条文へ移動<select aria-label={`${label}の条文へ移動`} disabled={!laws[i]} value={selected[i]} onChange={e=>jump(i,e.target.value)}><option value="">目次・前文</option>{laws[i]?.articles.map(a=><option key={a.key} value={a.key}>{a.label}</option>)}</select></label>
+   <div className="column-header"><h3>{laws[i]?.title||(!started?'法令を選択してください':loading[i]?'法令を読み込み中…':!ids[i]?'法令が選ばれていません':'法令を取得できませんでした')}</h3><p className="law-number">{laws[i]?.num||'　'}</p><RevisionSelect key={ids[i]||i} id={ids[i]} law={laws[i]} label={label} choice={selectedRevision(ids[i],revisionChoices[i])} disabled={loading[i]} active={!phone||aligned||mobile===i} onChoose={revision=>{closeNote();setRevisionChoices(p=>p.map((value,j)=>j===i?revision:value));}}/><label className="jump-label">条文へ移動<select aria-label={`${label}の条文へ移動`} disabled={!laws[i]} value={selected[i]} onChange={e=>jump(i,e.target.value)}><option value="">目次・前文</option>{laws[i]?.articles.map(a=><option key={a.key} value={a.key}>{a.label}</option>)}</select></label>
    </div>
    <div className="reader" onScroll={()=>trackReading(i)} ref={el=>panes.current[i]=el} tabIndex="0" aria-label={`${label}の本文`}>
     {!started?<div className="empty-law"><p>「法令を選ぶ」から選択すると、本文を読み込みます。</p></div>:loading[i]?<div className="loading"><div className="spinner"/><p>法令を読み込んでいます</p></div>:errors[i]?<div role="alert" className="error"><h4>法令を取得できませんでした</h4><p>{errors[i]}</p><button onClick={()=>setIds(p=>[...p])}>再読み込み</button><button onClick={()=>openSearch(i)}>別の法令を選ぶ</button></div>:!ids[i]?<div className="empty-law"><p>この列に表示する法令は未選択です。</p><button onClick={()=>openSearch(i)}>法令を選ぶ</button></div>:lawViews[i]}
-   </div><div className="column-footer">{laws[i]?.articles.length||0} 条文（附則を含む）{laws[i]&&<a href={`https://laws.e-gov.go.jp/law/${laws[i].id}`} target="_blank" rel="noreferrer">e-Govで開く ↗</a>}</div>
+   </div><div className="column-footer">{laws[i]?.articles.length||0} 条文（附則を含む）{laws[i]&&<a href={`https://laws.e-gov.go.jp/law/${laws[i].id}/${laws[i].revision.slice(laws[i].id.length+1)}`} target="_blank" rel="noreferrer">e-Govで開く ↗</a>}</div>
   </div>)}</main></>:resolvingLinked?<main className="welcome"><div className="loading" role="status"><div className="spinner"/><p>関連する法律・政省令を確認しています…</p></div></main>:<main className="welcome"><div className="welcome-content"><div className="welcome-brand"><LawRowLogo className="welcome-logo" wordmark/></div><p className="welcome-kicker">法令三段表メーカー</p><p className="welcome-description">法律・施行令・施行規則（Law）を読み込み、対応する条項号を共通の行（Row）に表示します。</p><div className="welcome-preview" aria-hidden="true">{LABELS.map((label,i)=><div key={label} className={`welcome-paper welcome-paper-${i}`}><span>{label}</span><i/><i/><i/><i/></div>)}</div><div className="welcome-actions"><button className="primary welcome-start" onClick={()=>openSearch()}>法令を選ぶ <span aria-hidden="true">→</span></button><div className="welcome-random-group"><button className="welcome-random" aria-label="ランダムに法律を開く" title="ランダムに法律を開く" disabled={randomLoading} onClick={randomLaw}><DiceIcon/></button></div></div>{randomLoading&&<p className="welcome-hint" role="status">読み込んでいます。</p>}{!randomOpen&&searchError&&<p role="alert">{searchError}</p>}<p className="welcome-hint">法令名での検索、一覧、お気に入り、履歴から選択できます。</p><p className="welcome-hint"><a href={`${import.meta.env.BASE_URL}?samples=1`} onClick={e=>{e.preventDefault();setSamplesOpen(true);}}>サンプルページ一覧</a></p></div></main>}
 
   <footer className="footer"><span>法令データ：<a href="https://laws.e-gov.go.jp/" target="_blank" rel="noreferrer">e-Gov法令検索</a></span><span>Powered by <a href="https://github.com/yamachig/Lawtext" target="_blank" rel="noreferrer">Lawtext</a> <a href={`${import.meta.env.BASE_URL}LAWText-LICENSE.txt`} target="_blank">MIT License</a><a className="github-profile" href="https://github.com/ThozK" target="_blank" rel="noreferrer" aria-label="ThozKのGitHubページ"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M12 .75a11.25 11.25 0 0 0-3.56 21.92c.56.1.77-.24.77-.54v-2.1c-3.13.68-3.79-1.33-3.79-1.33-.51-1.3-1.25-1.65-1.25-1.65-1.02-.7.08-.69.08-.69 1.13.08 1.72 1.16 1.72 1.16 1 1.72 2.63 1.22 3.27.93.1-.73.39-1.22.71-1.5-2.5-.29-5.13-1.25-5.13-5.57 0-1.23.44-2.23 1.16-3.02-.12-.28-.5-1.43.11-2.98 0 0 .95-.3 3.1 1.15A10.8 10.8 0 0 1 12 6.15c.96 0 1.92.13 2.82.38 2.15-1.45 3.1-1.15 3.1-1.15.61 1.55.23 2.7.11 2.98.72.79 1.16 1.79 1.16 3.02 0 4.33-2.64 5.28-5.15 5.56.4.35.76 1.03.76 2.08v3.11c0 .3.2.65.78.54A11.25 11.25 0 0 0 12 .75Z"/></svg></a></span></footer>
